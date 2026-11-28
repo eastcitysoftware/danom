@@ -19,7 +19,7 @@ func None[T any]() Fact[option.Option[T]] {
 // Required succeeds when an Option has a value and that value passes every fact.
 func Required[T any](facts ...Fact[T]) Fact[option.Option[T]] {
 	return func(x option.Option[T]) []Message {
-		return option.Match(x,
+		return x.Match(
 			func(some T) []Message {
 				var m []Message
 				for _, fact := range facts {
@@ -36,7 +36,7 @@ func Required[T any](facts ...Fact[T]) Fact[option.Option[T]] {
 // Optional validates an Option's value when present and succeeds when it is None.
 func Optional[T any](facts ...Fact[T]) Fact[option.Option[T]] {
 	return func(x option.Option[T]) []Message {
-		return option.Match(x,
+		return x.Match(
 			func(some T) []Message {
 				var m []Message
 				for _, fact := range facts {

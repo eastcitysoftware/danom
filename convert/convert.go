@@ -1,6 +1,9 @@
 // Package convert parses strings into Option values. A valid input produces
-// Some(value); invalid input produces None, discarding the parse error.
-// Use package parse when the error is needed.
+// Some(value); invalid input produces None, intentionally discarding the parse
+// error.
+//
+// Use convert when parsing failure should be represented as absence and the
+// underlying error is not needed. Use package parse when the error matters.
 package convert
 
 import (
@@ -102,5 +105,5 @@ func TimeRFC3339(x string) option.Option[time.Time] {
 }
 
 func orNone[T any](r result.Result[T, error]) option.Option[T] {
-	return result.Map(r, option.Some).DefaultWith(option.None)
+	return r.Map(option.Some).DefaultWith(option.None)
 }

@@ -1,10 +1,10 @@
 # danom
 
-[![go.dev reference](https://img.shields.io/badge/go.dev-reference-007d9c?logo=go&logoColor=white&style=flat-square)](https://pkg.go.dev/github.com/eastcitysoftware/danom/v4)
+[![go.dev reference](https://img.shields.io/badge/go.dev-reference-007d9c?logo=go&logoColor=white&style=flat-square)](https://pkg.go.dev/github.com/eastcitysoftware/danom)
 [![Latest Release](https://img.shields.io/github/v/release/eastcitysoftware/danom?style=flat-square)](https://github.com/eastcitysoftware/danom/releases/latest)
 [![Build Status](https://github.com/eastcitysoftware/danom/actions/workflows/build.yml/badge.svg)](https://github.com/eastcitysoftware/danom/actions/workflows/build.yml)
 
-danom provides generic `Option` and `Result` types, string conversion helpers, and composable validation for Go, inspired by F#. These discriminated unions offer a type-safe way to represent nullable values, expected errors and decisions, providing an API (e.g., Map, Bind etc.) for value transformations and safe data access.
+danom provides generic `Option` and `Result` types, string parsing and conversion helpers, and composable validation for Go, inspired by F#. These type-safe containers represent optional values and expected outcomes, with methods such as `Map`, `Bind`, and `Match` for value transformations and safe data access.
 
 ## Key Features
 
@@ -16,9 +16,9 @@ danom provides generic `Option` and `Result` types, string conversion helpers, a
 
 ## Design Goals
 
-- Enhance functional programming in Go.
-- Support robust use through opinionated monads.
-- Provide accumulative input validation.
+- Encourage composable, type-safe patterns in Go.
+- Support robust use through explicit value and outcome handling.
+- Provide validation that collects multiple input errors.
 
 ## Getting Started
 
@@ -28,7 +28,15 @@ Install the module with Go:
 go get github.com/eastcitysoftware/danom
 ```
 
-danom requires Go 1.21.0 or later. Import only the packages you need: `option`, `result`, `parse`, `convert`, and `check` are separate packages. See the [API reference](reference.md) for the complete list of types, functions, and built-in validation facts.
+danom requires Go 1.27.0 or later. Import only the packages you need: `option`, `result`, `parse`, `convert`, and `check` are separate packages. See the [API reference](reference.md) for the complete list of types, functions, and built-in validation facts.
+
+## Examples
+
+Runnable examples are available in the [`examples`](examples) directory:
+
+- [`option`](examples/option) — normalize an optional image-quality setting from the environment.
+- [`result`](examples/result) — load server configuration using `parse`, `convert`, and `Result`.
+- [`validation`](examples/validation) — validate a nested image-transformation request and collect errors.
 
 ## Option
 
@@ -51,15 +59,14 @@ func doubler(n int) int {
 
 func main() {
     value := option.Some(5)
-    doubled := option.Map(value, doubler)
+    doubled := value.Map(doubler)
     fmt.Println(doubled.DefaultValue(0))
 
     value = option.None[int]()
-    doubled = option.Map(value, doubler)
+    doubled = value.Map(doubler)
     fmt.Println(doubled.DefaultValue(86))
 
-    description := option.Match(
-        option.None[int](),
+    description := option.None[int]().Match(
         func(n int) string { return fmt.Sprintf("Value: %d", n) },
         func() string { return "No value" },
     )
@@ -73,7 +80,7 @@ func main() {
 }
 ```
 
-`option.Map` transforms a present value and leaves `None` absent. Use `option.Bind` when the transformation already returns an `Option`, so you don't end up with a nested `Option[Option[T]]`. `Filter` keeps a present value only when a predicate succeeds; `Flatten` removes one layer of nesting.
+`Option.Map` transforms a present value and leaves `None` absent. Use `Option.Bind` when the transformation already returns an `Option`, so you don't end up with a nested `Option[Option[T]]`. `Filter` keeps a present value only when a predicate succeeds; `Flatten` removes one layer of nesting.
 
 When you need a fallback, `DefaultValue` uses a value you already have, while `DefaultWith` computes one only if the option is `None`. `OrElse` and `OrElseWith` provide the corresponding fallback as another `Option`. `Tap` and `Iter` let you perform an action for a present value without changing the value. `Do` lets you handle both the `Some` and `None` cases.
 
@@ -122,13 +129,13 @@ type User struct {
 }
 ```
 
-`IsZero` reports true only for `None`, so `Some` containing a zero value is retained. Go 1.21 through 1.23 do not recognize the `omitzero` tag; on those versions, `None` is emitted as `null`.
+`IsZero` reports true only for `None`, so `Some` containing a zero value is retained.
 
 ## Result
 
 Use `Result[T, E]` when an operation can fail in an expected way and callers should handle that outcome. `Ok` carries a value of type `T`; `Error` carries a value of type `E`. `E` can be a Go `error`, a string, or another type suited to the operation. The zero value of `Result[T, E]` is an `Error` containing the zero value of `E`.
 
-For example, a parser can return a `Result` so its caller must choose how to handle success and failure:
+For example, a parser can return a `Result` so its caller has an explicit success or failure outcome to handle:
 
 ```go
 package main
@@ -146,7 +153,7 @@ func parsePort(raw string) result.Result[int, error] {
     if err != nil {
         return result.Error[int, error](fmt.Errorf("parse port: %w", err))
     }
-    return result.Ok[int, error](port)
+    return result.Ok[error](port)
 }
 
 func main() {
@@ -159,8 +166,7 @@ func main() {
             fmt.Printf("Validated port: %d\n", port)
         })
 
-    message := result.Match(
-        port,
+    message := port.Match(
         func(port int) string {
             return fmt.Sprintf("Listening on port %d", port)
         },
@@ -171,7 +177,7 @@ func main() {
 }
 ```
 
-`Value` and `ErrorValue` return a value and a boolean for conventional branching; `Match` handles both cases through callbacks that return a value. Use `result.Of(value, err)` to convert a conventional Go `(value, error)` pair into an `Ok` or `Error`. The `Do` method handles both cases without returning a value, while `Iter` runs a callback only for a success and `IterError` runs one only for an error. `result.Map` transforms only a success, and `result.Bind` chains an operation that can also fail. `MapError` transforms only the error, which is useful when adapting one error type to another.
+`Value` and `ErrorValue` return a value and a boolean for conventional branching; `Match` handles both cases through callbacks that return a value. Use `result.Of(value, err)` to convert a conventional Go `(value, error)` pair into an `Ok` or `Error`. The `Do` method handles both cases without returning a value, while `Iter` runs a callback only for a success and `IterError` runs one only for an error. `Result.Map` transforms only a success, and `Result.Bind` chains an operation that can also fail. `MapError` transforms only the error, which is useful when adapting one error type to another. These methods give callers explicit success and failure outcomes to handle, while `OrElse`, `DefaultValue`, and related methods provide deliberate fallback choices.
 
 `OrElse` and `OrElseWith` provide alternate results on failure; `DefaultValue` and `DefaultWith` extract a success or use a fallback value. Use these when discarding or recovering from the error is intentional. `Result` does not replace Go's `error` interface: use `E = error` when you want standard error wrapping and inspection.
 
@@ -223,7 +229,7 @@ func main() {
 }
 ```
 
-Both packages provide functions for `Bool`, `Float32`, `Float64`, `Int8`, `Int16`, `Int32`, `Int64`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Complex64`, `Complex128`, `Duration`, `Time`, and `TimeRFC3339`. `Time` accepts a Go time layout; `TimeRFC3339` uses the RFC3339 layout.
+Both packages provide functions for `Bool`, `Float32`, `Float64`, `Int`, `Int8`, `Int16`, `Int32`, `Int64`, `Uint`, `Uint8`, `Uint16`, `Uint32`, `Uint64`, `Complex64`, `Complex128`, `Duration`, `Time`, and `TimeRFC3339`. `Time` accepts a Go time layout; `TimeRFC3339` uses the RFC3339 layout.
 
 ## Validation
 
@@ -311,6 +317,20 @@ func main() {
 This pattern scales to any third-party validator: `regexp.Compile` for patterns, `libphonenumber` for E.164 numbers, or custom domain logic.
 
 On failure, `Errors` contains named `Error` values and implements Go's `error` interface, so it can be printed, returned, or handled like other errors. On success, the result contains the original input.
+
+## Why danom?
+
+After spending 6 years writing F#, I felt as though some of the concepts belonged in my other programming arenas. I initially [wrote the project in C#](https://github.com/pimbrouwers/danom). It grew into a family of packages, not dissimilar to this one. The project has a modest following, and I'm happy to say version 3 will soon be released.
+
+As I program more and more Go, I decided to port danom with a few key goals in mind rooted in the ethos of simplicity that Go exemplifies:
+
+- Focus on Option and Result rather than a more generic Choice type.
+- Provide types that enhance domain representation and an API that enforces exhaustive matching and safe value consumption.
+- Include utilities, like parsing, conversion and validation, that leverage these primitives.
+
+The library has undergone an evolution as I've gone from creator to consumer myself. Overall, I've enjoyed using it a lot and I believe it holds a valueable place in the Go programming toolbox.
+
+> Legend has it, if you play danom backwards it will reveal the meaning of life
 
 ## Find a bug?
 

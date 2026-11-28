@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.0 - Unreleased
+
+### Breaking changes
+
+- The package-level `option.Match`, `option.Bind`, and `option.Map` functions are now generic methods on `Option`; use `o.Match(...)`, `o.Bind(...)`, and `o.Map(...)`.
+- The package-level `result.Match`, `result.Bind`, and `result.Map` functions are now generic methods on `Result`; use `r.Match(...)`, `r.Bind(...)`, and `r.Map(...)`.
+- Raise the minimum Go version to 1.27.
+
 ## v0.1.4 - 2026-11-28
 
 ### Added

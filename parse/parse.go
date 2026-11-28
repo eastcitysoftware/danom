@@ -1,6 +1,9 @@
 // Package parse wraps Go's standard parsing functions in Result values.
 // Successful parses contain the parsed value; invalid input preserves the
-// underlying error.
+// underlying error so callers can inspect or transform it.
+//
+// Use parse when invalid input is an expected outcome and the parsing error is
+// useful to the caller.
 package parse
 
 import (

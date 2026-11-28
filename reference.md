@@ -33,8 +33,12 @@ type Option[T any] struct { /* unexported fields */ }
 - `func (o Option[T]) OrElse(ifNone Option[T]) Option[T]` returns `o` when it is `Some`, or `ifNone` otherwise.
 - `func (o Option[T]) OrElseWith(ifNone func() Option[T]) Option[T]` returns `o` when it is `Some`, or calls `ifNone` otherwise.
 - `func (o Option[T]) Tap(fn func(T)) Option[T]` calls `fn` with the value when `o` is `Some`, then returns `o`.
+- `func (o Option[T]) String() string` returns a readable representation of `o`.
 - `func (o Option[T]) Do(some func(T), none func())` calls the handler for the state of `o`.
 - `func (o Option[T]) Iter(fn func(T))` calls `fn` when `o` is `Some`.
+- `func (o Option[T]) Match[U any](some func(T) U, none func() U) U` calls the handler for the state of `o` and returns its result.
+- `func (o Option[T]) Bind[U any](fn func(T) Option[U]) Option[U]` applies `fn` to the value, or returns `None`.
+- `func (o Option[T]) Map[U any](fn func(T) U) Option[U]` transforms the value, or returns `None`.
 - `func (o Option[T]) Filter(pred func(T) bool) Option[T]` returns `o` when its value satisfies `pred`, or `None` otherwise.
 - `func (o Option[T]) MarshalJSON() ([]byte, error)` encodes `None` as `null` and `Some` as its value's JSON representation.
 - `func (o *Option[T]) UnmarshalJSON(data []byte) error` decodes `null` as `None` and any other valid JSON value as `Some`.
@@ -46,9 +50,6 @@ type Option[T any] struct { /* unexported fields */ }
 - `func Some[T any](val T) Option[T]` creates an `Option` containing `val`.
 - `func None[T any]() Option[T]` creates an `Option` with no value.
 - `func Of[T any](val T, b bool) Option[T]` creates a `Some` when `b` is true, or a `None` otherwise.
-- `func Match[T any, U any](o Option[T], some func(T) U, none func() U) U` calls the handler for the state of `o` and returns its result.
-- `func Bind[T any, U any](o Option[T], fn func(T) Option[U]) Option[U]` applies `fn` to the value, or returns `None`.
-- `func Map[T any, U any](o Option[T], fn func(T) U) Option[U]` transforms the value, or returns `None`.
 - `func Apply[T any, U any](o Option[T], fn Option[func(T) U]) Option[U]` applies an optional function to an optional value.
 - `func Flatten[T any](o Option[Option[T]]) Option[T]` converts a nested `Option` into one `Option`.
 
@@ -78,6 +79,9 @@ type Result[T any, E any] struct { /* unexported fields */ }
 - `func (r Result[T, E]) Do(ok func(T), error func(E))` calls the handler for the state of `r`.
 - `func (r Result[T, E]) Iter(fn func(T))` calls `fn` when `r` is `Ok`.
 - `func (r Result[T, E]) IterError(fn func(E))` calls `fn` when `r` is `Error`.
+- `func (r Result[T, E]) Match[U any](ok func(T) U, error func(E) U) U` calls the handler for the state of `r` and returns its result.
+- `func (r Result[T, E]) Bind[U any](fn func(T) Result[U, E]) Result[U, E]` applies `fn` to the success value, or preserves the error.
+- `func (r Result[T, E]) Map[U any](fn func(T) U) Result[U, E]` transforms the success value, or preserves the error.
 - `func (r Result[T, E]) Filter(pred func(T) bool, ifError E) Result[T, E]` preserves an existing error; for an `Ok`, it preserves the value when `pred` is true or returns an error containing `ifError`.
 
 ### Functions
@@ -85,9 +89,6 @@ type Result[T any, E any] struct { /* unexported fields */ }
 - `func Ok[E any, T any](t T) Result[T, E]` creates a successful `Result`. `T` is inferred from `t`; specify `E` as the type argument when needed, for example `Ok[error](value)`.
 - `func Error[T any, E any](e E) Result[T, E]` creates an error `Result`.
 - `func Of[T any](val T, e error) Result[T, error]` creates an `Ok` when `e` is nil, or an `Error` containing `e` otherwise.
-- `func Match[T any, E any, U any](r Result[T, E], ok func(T) U, error func(E) U) U` calls the handler for the state of `r` and returns its result.
-- `func Bind[T any, E any, U any](r Result[T, E], fn func(T) Result[U, E]) Result[U, E]` applies `fn` to the success value, or preserves the error.
-- `func Map[T any, E any, U any](r Result[T, E], fn func(T) U) Result[U, E]` transforms the success value, or preserves the error.
 - `func MapError[T any, E any, U any](r Result[T, E], fn func(E) U) Result[T, U]` transforms the error value, or preserves the success value.
 - `func Apply[T any, E any, U any](r Result[T, E], fn Result[func(T) U, E]) Result[U, E]` applies a successful function to a successful value.
 - `func Flatten[T any, E any](r Result[Result[T, E], E]) Result[T, E]` converts a nested `Result` into a single `Result`.
@@ -103,11 +104,13 @@ The parsing functions wrap Go's standard library parsers and return `result.Resu
 - `func Bool(x string) result.Result[bool, error]`
 - `func Float32(x string) result.Result[float32, error]`
 - `func Float64(x string) result.Result[float64, error]`
+- `func Int(x string) result.Result[int, error]`
 - `func Int8(x string) result.Result[int8, error]`
 - `func Int16(x string) result.Result[int16, error]`
 - `func Int32(x string) result.Result[int32, error]`
 - `func Int64(x string) result.Result[int64, error]`
 - `func Uint8(x string) result.Result[uint8, error]`
+- `func Uint(x string) result.Result[uint, error]`
 - `func Uint16(x string) result.Result[uint16, error]`
 - `func Uint32(x string) result.Result[uint32, error]`
 - `func Uint64(x string) result.Result[uint64, error]`
@@ -128,11 +131,13 @@ The conversion functions use the corresponding `parse` function and return `opti
 - `func Bool(x string) option.Option[bool]`
 - `func Float32(x string) option.Option[float32]`
 - `func Float64(x string) option.Option[float64]`
+- `func Int(x string) option.Option[int]`
 - `func Int8(x string) option.Option[int8]`
 - `func Int16(x string) option.Option[int16]`
 - `func Int32(x string) option.Option[int32]`
 - `func Int64(x string) option.Option[int64]`
 - `func Uint8(x string) option.Option[uint8]`
+- `func Uint(x string) option.Option[uint]`
 - `func Uint16(x string) option.Option[uint16]`
 - `func Uint32(x string) option.Option[uint32]`
 - `func Uint64(x string) option.Option[uint64]`
@@ -169,6 +174,7 @@ Validation rules select values from an input and evaluate facts against them. A 
 
 - `func NewValidator[T any](rules ...Rule[T]) Validator[T]` creates a validator that evaluates the rules and collects their errors.
 - `func NewRule[T, U any](name string, selector func(T) U, preds ...Fact[U]) Rule[T]` creates a named rule that selects a value and checks it against facts.
+- `func ValidateUsing[T, U any](name string, selector func(T) U, validator Validator[U]) Rule[T]` creates a named rule that validates a selected nested value with another validator.
 - `func NewFact[T any](pred func(T) bool, message Message) Fact[T]` creates a fact that returns `message` when `pred` is false.
 - `func NewMessage(format string, args ...any) Message` creates a `Message` using `fmt.Sprintf`, with the rule name as its first argument.
 
@@ -212,6 +218,7 @@ These functions accept types supported by `cmp.Ordered`.
 - `func StrEmpty() Fact[string]` succeeds when a string is empty or contains only whitespace.
 - `func StrNotEmpty() Fact[string]` succeeds when a string contains a non-whitespace character.
 - `func StrEqualsFold(s string) Fact[string]` succeeds when a string equals `s`, ignoring case.
+- `func StrAnyOf(vals ...string) Fact[string]` succeeds when a string equals any listed value, ignoring case.
 - `func StrStartsWith(s string) Fact[string]` succeeds when a string starts with `s`.
 - `func StrEndsWith(s string) Fact[string]` succeeds when a string ends with `s`.
 - `func StrContains(s string) Fact[string]` succeeds when a string contains `s`.

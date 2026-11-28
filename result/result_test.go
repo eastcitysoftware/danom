@@ -278,13 +278,13 @@ func TestIterError(t *testing.T) {
 }
 
 func TestMatch(t *testing.T) {
-	if Match(Ok[string](1),
+	if Ok[string](1).Match(
 		func(x int) bool { return false },
 		func(e string) bool { return true }) {
 		t.Error("Should not have invoked Error branch in match")
 	}
 
-	if Match(Error[int]("danom"),
+	if Error[int]("danom").Match(
 		func(x int) bool { return true },
 		func(e string) bool { return false }) {
 		t.Error("Should not have invoked Ok branch in match")
@@ -292,20 +292,20 @@ func TestMatch(t *testing.T) {
 }
 
 func TestBind(t *testing.T) {
-	result := Bind(Ok[string](1), func(n int) Result[int, string] { return Ok[string](n + 1) })
+	result := Ok[string](1).Bind(func(n int) Result[int, string] { return Ok[string](n + 1) })
 	expectOk(t, result)
 
-	value := Match(result, func(n int) int { return n }, func(e string) int { return 0 })
+	value := result.Match(func(n int) int { return n }, func(e string) int { return 0 })
 	if value != 2 {
 		t.Error("Bind function was not executed as expected")
 	}
 }
 
 func TestMap(t *testing.T) {
-	result := Map(Ok[string](1), func(n int) int { return n + 1 })
+	result := Ok[string](1).Map(func(n int) int { return n + 1 })
 	expectOk(t, result)
 
-	value := Match(result, func(n int) int { return n }, func(e string) int { return 0 })
+	value := result.Match(func(n int) int { return n }, func(e string) int { return 0 })
 	if value != 2 {
 		t.Error("Map function was not executed as expected")
 	}
@@ -315,7 +315,7 @@ func TestMapError(t *testing.T) {
 	result := MapError(Error[int]("danom"), func(s string) int { return -1 })
 	expectError(t, result)
 
-	value := Match(result, func(n int) int { return 0 }, func(e int) int { return e })
+	value := result.Match(func(n int) int { return 0 }, func(e int) int { return e })
 	if value != -1 {
 		t.Error("MapError function was not executed as expected")
 	}
@@ -325,7 +325,7 @@ func TestApply(t *testing.T) {
 	result := Apply(Ok[string](1), Ok[string](func(n int) int { return n + 1 }))
 	expectOk(t, result)
 
-	value := Match(result, func(n int) int { return n }, func(e string) int { return 0 })
+	value := result.Match(func(n int) int { return n }, func(e string) int { return 0 })
 	if value != 2 {
 		t.Error("Bind function was not executed as expected")
 	}
@@ -333,7 +333,7 @@ func TestApply(t *testing.T) {
 	result = Apply(Ok[string](1), Error[func(n int) int, string]("here"))
 	expectError(t, result)
 
-	value = Match(result, func(n int) int { return n }, func(e string) int { return 0 })
+	value = result.Match(func(n int) int { return n }, func(e string) int { return 0 })
 	if value != 0 {
 		t.Error("Apply function should not return Ok")
 	}

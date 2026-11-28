@@ -1,6 +1,10 @@
 // Package result provides Result[T, E], a type-safe representation of an
 // operation that either succeeds with a value (Ok) or fails with an expected
-// error (Error), along with functions for matching, mapping, and binding over it.
+// outcome (Error). E can be any error or value type; it does not have to
+// implement Go's error interface.
+//
+// Result methods support matching, mapping, binding, filtering, defaults, and
+// side effects while preserving the success or error state.
 package result
 
 // Result represents either a value of type T or an error value of type E.
@@ -144,7 +148,7 @@ func (r Result[T, E]) IterError(fn func(E)) {
 }
 
 // Match calls the handler for the state of r and returns its result.
-func Match[T any, E any, U any](r Result[T, E], ok func(T) U, error func(E) U) U {
+func (r Result[T, E]) Match[U any](ok func(T) U, error func(E) U) U {
 	if value, isOk := r.Value(); isOk {
 		return ok(value)
 	}
@@ -154,28 +158,28 @@ func Match[T any, E any, U any](r Result[T, E], ok func(T) U, error func(E) U) U
 }
 
 // Bind applies fn to the success value, or preserves the error value.
-func Bind[T any, E any, U any](r Result[T, E], fn func(T) Result[U, E]) Result[U, E] {
-	return Match(r, fn, Error[U, E])
+func (r Result[T, E]) Bind[U any](fn func(T) Result[U, E]) Result[U, E] {
+	return r.Match(fn, Error[U, E])
 }
 
 // Map transforms the success value, or preserves the error value.
-func Map[T any, E any, U any](r Result[T, E], fn func(T) U) Result[U, E] {
-	return Bind(r, func(x T) Result[U, E] {
+func (r Result[T, E]) Map[U any](fn func(T) U) Result[U, E] {
+	return r.Bind(func(x T) Result[U, E] {
 		return Ok[E](fn(x))
 	})
 }
 
 // MapError transforms the error value, or preserves the success value.
 func MapError[T any, E any, U any](r Result[T, E], fn func(E) U) Result[T, U] {
-	return Match(r, Ok[U], func(e E) Result[T, U] {
+	return r.Match(Ok[U], func(e E) Result[T, U] {
 		return Error[T, U](fn(e))
 	})
 }
 
 // Apply applies a successful function to a successful value.
 func Apply[T any, E any, U any](r Result[T, E], fn Result[func(T) U, E]) Result[U, E] {
-	return Bind(fn, func(f func(T) U) Result[U, E] {
-		return Map(r, f)
+	return fn.Bind(func(f func(T) U) Result[U, E] {
+		return r.Map(f)
 	})
 }
 

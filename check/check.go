@@ -1,6 +1,10 @@
-// Package check provides composable validation. A Fact is a function that
-// inspects a value and returns messages describing any failures; facts can be
-// combined into rules, and built-in facts for common checks are included.
+// Package check provides composable, accumulated validation for Go.
+//
+// A Fact inspects a value and returns messages describing failed conditions.
+// Facts can be combined into named rules that select fields or derived values.
+// A Validator evaluates every rule, collects all failures, and returns either
+// the original input or the collected errors. ValidateUsing composes nested
+// validators for structured values.
 package check
 
 import (

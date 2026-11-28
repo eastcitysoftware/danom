@@ -293,13 +293,13 @@ func TestIter(t *testing.T) {
 }
 
 func TestMatch(t *testing.T) {
-	if Match(None[string](),
+	if None[string]().Match(
 		func(x string) bool { return true },
 		func() bool { return false }) {
 		t.Error("Should not have invoked Some branch in match")
 	}
 
-	if Match(Some("danom"),
+	if Some("danom").Match(
 		func(x string) bool { return false },
 		func() bool { return true }) {
 		t.Error("Should not have invoked Some branch in match")
@@ -307,10 +307,10 @@ func TestMatch(t *testing.T) {
 }
 
 func TestBind(t *testing.T) {
-	result := Bind(Some(1), func(n int) Option[int] { return Some(n + 1) })
+	result := Some(1).Bind(func(n int) Option[int] { return Some(n + 1) })
 	expectSome(t, result)
 
-	value := Match(result, func(n int) int { return n }, func() int { return 0 })
+	value := result.Match(func(n int) int { return n }, func() int { return 0 })
 	if value != 2 {
 		t.Error("Bind function was not executed as expected")
 	}
@@ -319,7 +319,7 @@ func TestBind(t *testing.T) {
 func TestBindNone(t *testing.T) {
 	called := false
 
-	result := Bind(None[int](), func(n int) Option[int] {
+	result := None[int]().Bind(func(n int) Option[int] {
 		called = true
 		return Some(n + 1)
 	})
@@ -332,10 +332,10 @@ func TestBindNone(t *testing.T) {
 }
 
 func TestMap(t *testing.T) {
-	result := Map(Some(1), func(n int) int { return n + 1 })
+	result := Some(1).Map(func(n int) int { return n + 1 })
 	expectSome(t, result)
 
-	value := Match(result, func(n int) int { return n }, func() int { return 0 })
+	value := result.Match(func(n int) int { return n }, func() int { return 0 })
 	if value != 2 {
 		t.Error("Map function was not executed as expected")
 	}
@@ -344,7 +344,7 @@ func TestMap(t *testing.T) {
 func TestMapNone(t *testing.T) {
 	called := false
 
-	result := Map(None[int](), func(n int) int {
+	result := None[int]().Map(func(n int) int {
 		called = true
 		return n + 1
 	})
@@ -360,7 +360,7 @@ func TestApply(t *testing.T) {
 	result := Apply(Some(1), Some(func(n int) int { return n + 1 }))
 	expectSome(t, result)
 
-	value := Match(result, func(n int) int { return n }, func() int { return 0 })
+	value := result.Match(func(n int) int { return n }, func() int { return 0 })
 	if value != 2 {
 		t.Error("Bind function was not executed as expected")
 	}
@@ -368,7 +368,7 @@ func TestApply(t *testing.T) {
 	result = Apply(Some(1), None[func(n int) int]())
 	expectNone(t, result)
 
-	value = Match(result, func(n int) int { return n }, func() int { return 0 })
+	value = result.Match(func(n int) int { return n }, func() int { return 0 })
 	if value != 0 {
 		t.Error("Apply function should not return Some")
 	}

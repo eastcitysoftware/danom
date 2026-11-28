@@ -1,6 +1,9 @@
-// Package option provides Option[T], a type-safe representation of a value
-// that may be present (Some) or absent (None), along with functions for
-// matching, mapping, and binding over it.
+// Package option provides Option[T], a type-safe representation of an
+// optional value. Some represents an explicitly present value, while None
+// represents absence; the zero value of Option[T] is None.
+//
+// Option methods support matching, mapping, binding, filtering, defaults, and
+// side effects without requiring callers to use sentinel values.
 package option
 
 import "fmt"
@@ -117,7 +120,7 @@ func (o Option[T]) Iter(fn func(T)) {
 }
 
 // Match calls some with the value when o is Some, or calls none otherwise.
-func Match[T any, U any](o Option[T], some func(T) U, none func() U) U {
+func (o Option[T]) Match[U any](some func(T) U, none func() U) U {
 	if value, ok := o.Value(); ok {
 		return some(value)
 	}
@@ -126,21 +129,21 @@ func Match[T any, U any](o Option[T], some func(T) U, none func() U) U {
 }
 
 // Bind applies fn to the value in o, or returns None when o is None.
-func Bind[T any, U any](o Option[T], fn func(T) Option[U]) Option[U] {
-	return Match(o, fn, None[U])
+func (o Option[T]) Bind[U any](fn func(T) Option[U]) Option[U] {
+	return o.Match(fn, None[U])
 }
 
 // Map transforms the value in o, or returns None when o is None.
-func Map[T any, U any](o Option[T], fn func(T) U) Option[U] {
-	return Bind(o, func(t T) Option[U] {
+func (o Option[T]) Map[U any](fn func(T) U) Option[U] {
+	return o.Bind(func(t T) Option[U] {
 		return Some(fn(t))
 	})
 }
 
 // Apply applies an optional function to an optional value.
 func Apply[T any, U any](o Option[T], fn Option[func(T) U]) Option[U] {
-	return Bind(fn, func(f func(T) U) Option[U] {
-		return Map(o, f)
+	return fn.Bind(func(f func(T) U) Option[U] {
+		return o.Map(f)
 	})
 }
 
