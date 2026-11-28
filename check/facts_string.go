@@ -181,3 +181,12 @@ func StrIsIPV6() Fact[string] {
 		},
 		NewMessage("'%s' is not a valid IPv6 address"))
 }
+
+// StrAnyOf succeeds when a string is one of the provided vals.
+func StrAnyOf(vals ...string) Fact[string] {
+	facts := []Fact[string]{}
+	for _, v := range vals {
+		facts = append(facts, StrEqualsFold(v))
+	}
+	return AnyOf(facts...)
+}

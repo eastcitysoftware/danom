@@ -69,6 +69,27 @@ func NewRule[T, U any](name string, selector func(T) U, preds ...Fact[U]) Rule[T
 	}
 }
 
+// ValidateUsing creates a named Rule that selects a value and validates it
+// with a nested Validator.
+func ValidateUsing[T, U any](name string, selector func(T) U, validator Validator[U]) Rule[T] {
+	return func(input T) Error {
+		result := validator(selector(input))
+		nested, ok := result.ErrorValue()
+		if !ok {
+			return Error{Name: name}
+		}
+
+		e := Error{Name: name}
+		for _, child := range nested {
+			for _, message := range child.Errors {
+				e.Errors = append(e.Errors, child.Name+" - "+message)
+			}
+		}
+
+		return e
+	}
+}
+
 // NewFact creates a Fact that returns message when pred is false.
 func NewFact[T any](pred func(T) bool, message Message) Fact[T] {
 	return func(input T) []Message {
